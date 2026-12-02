@@ -81,3 +81,22 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             build
+      - name: Build unsigned device IPA
+        run: |
+          xcodebuild \
+            -workspace ios/NehaCaptcha.xcworkspace \
+            -scheme NehaCaptcha \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath "$PWD/ios-device-derived" \
+            build
+          mkdir -p ios-ipa/Payload
+          ditto ios-device-derived/Build/Products/Release-iphoneos/NehaCaptcha.app ios-ipa/Payload/NehaCaptcha.app
+          (cd ios-ipa && zip -q -r ../NehaCaptcha-iOS-unsigned.ipa Payload)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neha-captcha-ios-unsigned
+          path: NehaCaptcha-iOS-unsigned.ipa
+          if-no-files-found: error

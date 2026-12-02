@@ -39,6 +39,12 @@ xcodebuild -workspace NehaCaptcha.xcworkspace -scheme NehaCaptcha \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
+CI also produces `NehaCaptcha-iOS-unsigned.ipa` for iOS devices. This package
+is **unsigned**: sign it with a tool such as AltStore or Sideloadly and your
+own Apple ID before installing it. It is not an App Store/TestFlight build and
+iOS cannot install it as-is. No Apple certificate or provisioning profile is
+stored in this repository.
+
 ## Tests, types, lint
 
 ```sh
@@ -124,10 +130,10 @@ The desktop worker speaks plain `ws://` on the LAN.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on push/PR:
+`.github/workflows/mobile.yml` runs on push/PR:
 
-- **js**: `npm ci`, TypeScript, ESLint, Jest.
-- **android**: `npm ci`, JDK 17, `./gradlew assembleDebug`, uploads the debug
-  APK as an artifact.
-- **ios**: `npm ci`, `pod install`, `xcodebuild` iphonesimulator build with
-  code signing disabled.
+- **checks**: `npm ci`, Jest, TypeScript and ESLint.
+- **android**: `npm ci`, JDK 21, Android SDK installation and
+  `./gradlew assembleDebug`; uploads the debug APK as an artifact.
+- **ios**: `npm ci`, Ruby/CocoaPods, an iphonesimulator build and an unsigned
+  device IPA, both with code signing disabled; uploads the IPA as an artifact.
