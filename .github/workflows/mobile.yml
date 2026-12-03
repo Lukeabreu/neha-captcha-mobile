@@ -24,7 +24,7 @@ jobs:
       - run: npm run lint
 
   android:
-    name: Android debug APK
+    name: Android release APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -45,13 +45,22 @@ jobs:
         run: |
           yes | sdkmanager --licenses >/dev/null
           sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleRelease
+      - name: Verify embedded JavaScript bundle
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          path = "android/app/build/outputs/apk/release/app-release.apk"
+          with zipfile.ZipFile(path) as apk:
+              assert "assets/index.android.bundle" in apk.namelist(), "APK depends on Metro"
+              assert apk.testzip() is None, "Corrupt APK"
+          PY
       - uses: actions/upload-artifact@v7
         with:
-          name: neha-captcha-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: neha-captcha-android-release
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
   ios:

@@ -25,8 +25,12 @@ npm install
 cd ios && pod install && cd ..
 npx react-native run-ios          # or build the ios/NehaCaptcha.xcworkspace
 
-# Android
-npx react-native run-android      # or: cd android && ./gradlew assembleDebug
+# Android development (Metro required)
+npx react-native run-android
+
+# Android standalone APK (JavaScript embedded)
+cd android && ./gradlew assembleRelease && cd ..
+# APK: android/app/build/outputs/apk/release/app-release.apk
 ```
 
 Signing-disabled iOS simulator build (as verified in CI):
@@ -134,6 +138,7 @@ The desktop worker speaks plain `ws://` on the LAN.
 
 - **checks**: `npm ci`, Jest, TypeScript and ESLint.
 - **android**: `npm ci`, JDK 21, Android SDK installation and
-  `./gradlew assembleDebug`; uploads the debug APK as an artifact.
+  `./gradlew assembleRelease`; verifies the embedded JavaScript bundle and
+  uploads the standalone release APK as an artifact.
 - **ios**: `npm ci`, Ruby/CocoaPods, an iphonesimulator build and an unsigned
   device IPA, both with code signing disabled; uploads the IPA as an artifact.
