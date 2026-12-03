@@ -21,6 +21,7 @@ import { LiveKeyboard } from '../components/LiveKeyboard';
 import { PointerMarker } from '../components/PointerMarker';
 import { MacroCard } from '../components/MacroCard';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { ResultNote } from '../components/ResultNote';
 import { RemoteAlertsCard } from '../components/RemoteAlertsCard';
 import { StatusBanner } from '../components/StatusBanner';
 import { useCaptchaGestures } from '../hooks/useCaptchaGestures';
@@ -63,33 +64,6 @@ function reducer(
   action: ReducerAction,
 ): CaptchaScreenState {
   return reduceServerMessage(screen, action.message, Date.now()).state;
-}
-
-function resultText(status: ResultStatus): string {
-  switch (status) {
-    case 'sent':
-      return 'Sent to PC.';
-    case 'stale':
-      return 'Too late — the captcha on the PC already changed.';
-    case 'stream_off':
-      return 'Answering from the phone is off on the PC. Turn on Settings › Phone › Allow answers there.';
-    case 'focus_mode':
-      return 'The PC is in focus mode and ignored the input.';
-    case 'macro_off':
-      return 'The PC has no macro pause key set.';
-    case 'push_off':
-      return 'Remote alerts are off on the PC, so no test was sent.';
-    case 'needs_admin':
-      return 'The game runs as administrator. Run Neha Captcha on the PC as administrator too.';
-    case 'no_window':
-      return 'The PC could not find the captcha window.';
-    case 'not_focused':
-      return 'The PC could not bring the captcha window to the front, so nothing was entered.';
-    case 'invalid':
-      return 'The PC rejected the input as invalid.';
-    default:
-      return 'The PC reported an error.';
-  }
 }
 
 export function CaptchaScreen({ route, navigation }: Props) {
@@ -277,6 +251,10 @@ export function CaptchaScreen({ route, navigation }: Props) {
   }
 
   const showUnauthorized = status === 'unauthorized';
+  const lastStatus =
+    screen.lastResult === null
+      ? null
+      : (screen.lastResult.status as ResultStatus);
 
   return (
     <KeyboardAvoidingView
@@ -401,6 +379,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
                 : `Time remaining ${formatCountdown(remainingMs)}`}
             </Text>
 
+            {lastStatus !== null && <ResultNote status={lastStatus} />}
+
             {!captcha.interactive && (
               <Text
                 style={[
@@ -422,22 +402,29 @@ export function CaptchaScreen({ route, navigation }: Props) {
                   sessionId={captcha.sessionId}
                   send={send}
                 />
+                <View style={styles.confirm}>
+                  <PrimaryButton
+                    title="Confirm"
+                    accessibilityLabel="Confirm on the PC"
+                    accessibilityHint="Clicks the captcha's Confirm button on your PC"
+                    disabled={!canInteract}
+                    onPress={() =>
+                      send({ type: 'confirm', frame_id: captcha.frameId })
+                    }
+                  />
+                </View>
                 <Text style={[styles.hint, { color: colors.secondaryText }]}>
                   What you type goes to the PC key by key. Tap or drag on the
-                  picture to click and drag there.
+                  picture to click and drag there. Confirm clicks the button
+                  below the picture on the PC.
                 </Text>
               </View>
             )}
           </View>
         )}
 
-        {!showUnauthorized && screen.lastResult !== null && (
-          <Text
-            style={[styles.result, { color: colors.secondaryText }]}
-            accessibilityLiveRegion="polite"
-          >
-            {resultText(screen.lastResult.status as ResultStatus)}
-          </Text>
+        {!showUnauthorized && captcha === null && lastStatus !== null && (
+          <ResultNote status={lastStatus} />
         )}
 
         {!showUnauthorized && captcha === null && pc !== null && (
@@ -523,15 +510,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 16,
   },
+  confirm: {
+    marginTop: 12,
+  },
   hint: {
     fontSize: 13,
     textAlign: 'center',
     marginTop: 12,
-  },
-  result: {
-    marginTop: 12,
-    marginHorizontal: 16,
-    fontSize: 14,
-    textAlign: 'center',
   },
 });

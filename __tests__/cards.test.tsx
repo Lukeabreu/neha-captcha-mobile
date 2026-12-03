@@ -1,10 +1,11 @@
 import React from 'react';
-import { Alert, Linking, Share } from 'react-native';
+import { Alert, Linking, Share, Text } from 'react-native';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 
 import { MacroCard } from '../src/components/MacroCard';
 import { PointerMarker } from '../src/components/PointerMarker';
 import { RemoteAlertsCard } from '../src/components/RemoteAlertsCard';
+import { ResultNote } from '../src/components/ResultNote';
 
 const TOPIC = 'neha-0123456789abcdef0123456789abcdef';
 
@@ -202,5 +203,39 @@ describe('PointerMarker', () => {
 
   it('is absent when there is no pointer to show', () => {
     expect(render(<PointerMarker point={null} />).toJSON()).toBeNull();
+  });
+});
+
+describe('ResultNote', () => {
+  it('keeps a success quiet and makes a refusal stand out', () => {
+    const sent = render(<ResultNote status="sent" />);
+    expect(text(sent)).toContain('Sent to PC.');
+    expect(text(sent)).not.toContain('"fontWeight":"600"');
+
+    const refused = render(<ResultNote status="needs_admin" />);
+    expect(text(refused)).toContain('as administrator');
+    expect(text(refused)).toContain('"fontWeight":"600"');
+    expect(refused.root.findByType(Text).props.accessibilityLiveRegion).toBe(
+      'assertive',
+    );
+  });
+
+  it('has words for every status the PC can answer', () => {
+    const statuses = [
+      'stale',
+      'stream_off',
+      'focus_mode',
+      'macro_off',
+      'push_off',
+      'needs_admin',
+      'no_window',
+      'not_focused',
+      'invalid',
+    ] as const;
+    const texts = statuses.map(status =>
+      text(render(<ResultNote status={status} />)),
+    );
+    expect(new Set(texts).size).toBe(statuses.length);
+    expect(texts.every(t => !t.includes('reported an error'))).toBe(true);
   });
 });

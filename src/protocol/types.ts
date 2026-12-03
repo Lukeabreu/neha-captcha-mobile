@@ -119,6 +119,8 @@ export type ClientCommand =
   | { type: 'drag'; frame_id: number; points: NormalizedPoint[] }
   /** Clicks the captcha's answer field on the PC, so typing lands there. */
   | { type: 'focus_input'; frame_id: number }
+  /** Clicks the captcha's Confirm button on the PC, which the picture leaves out. */
+  | { type: 'confirm'; frame_id: number }
   | { type: 'text'; frame_id: number; text: string }
   | { type: 'key'; frame_id: number; key: LiveKey }
   | { type: 'macro_toggle' }
