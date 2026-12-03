@@ -121,7 +121,7 @@ export function RemoteAlertsCard({
     onTest();
     Alert.alert(
       'Test alert requested',
-      'It should arrive from the ntfy app within a few seconds. If it does not, check that ntfy is subscribed to the topic and allowed to notify.',
+      'It should arrive from the ntfy app within a few seconds. The line below says whether the PC could send it. If it was sent and does not arrive, check that ntfy is subscribed to the topic and allowed to notify.',
     );
   }, [onTest]);
 

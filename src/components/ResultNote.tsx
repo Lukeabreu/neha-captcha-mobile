@@ -18,8 +18,10 @@ export function resultText(status: ResultStatus): string {
       return 'The PC has no macro pause key set.';
     case 'push_off':
       return 'Remote alerts are off on the PC, so no test was sent.';
+    case 'push_failed':
+      return 'The PC could not reach the alert server, so no test was sent. Check its internet connection and firewall.';
     case 'needs_admin':
-      return 'The game runs as administrator. Run Neha Captcha on the PC as administrator too.';
+      return 'The game runs as administrator. On the PC, turn on Settings › Phone › Run as administrator in Neha Captcha.';
     case 'no_window':
       return 'The PC could not find the captcha window.';
     case 'not_focused':

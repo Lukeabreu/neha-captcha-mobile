@@ -165,7 +165,7 @@ The desktop worker speaks plain `ws://` on the LAN.
   `gone`, `expires_at` in Unix ms = first appearance + 120000, base64 JPEG,
   size-capped), `push` (`topic`: this phone's ntfy topic or null) and
   `result` (`sent`, `stale`, `stream_off`, `focus_mode`, `macro_off`,
-  `push_off`, `needs_admin`, `no_window`, `not_focused`, `invalid`, `error`).
+  `push_off`, `push_failed`, `needs_admin`, `no_window`, `not_focused`, `invalid`, `error`).
 - `ready` and `state` carry the PC settings the phone mirrors: `interactive`,
   `macro` (`none` / `running` / `paused`) and `push_server` (the ntfy server,
   or null while remote alerts are off). `ready` also carries `push_topic`.

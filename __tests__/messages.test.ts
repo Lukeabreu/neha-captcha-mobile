@@ -132,7 +132,7 @@ describe('parseServerMessage', () => {
   });
 
   it('accepts the result of a macro press and of a test alert', () => {
-    for (const status of ['macro_off', 'push_off']) {
+    for (const status of ['macro_off', 'push_off', 'push_failed']) {
       expect(
         parseServerMessage(JSON.stringify({ type: 'result', status })),
       ).toEqual({ type: 'result', status });

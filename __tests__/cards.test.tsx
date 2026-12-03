@@ -227,6 +227,7 @@ describe('ResultNote', () => {
       'focus_mode',
       'macro_off',
       'push_off',
+      'push_failed',
       'needs_admin',
       'no_window',
       'not_focused',
