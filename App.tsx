@@ -20,20 +20,32 @@ import { PairSetupScreen } from './src/screens/PairSetupScreen';
 import { PcListScreen } from './src/screens/PcListScreen';
 import { RenamePcScreen } from './src/screens/RenamePcScreen';
 import { ScanQrScreen } from './src/screens/ScanQrScreen';
+import { brand, useAppColors } from './src/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function HelpHeaderButton(): React.JSX.Element {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const colors = useAppColors();
   return (
     <Button
       title="Help"
+      color={colors.tint}
       onPress={() => navigation.navigate('Help')}
       accessibilityLabel="Help"
     />
   );
 }
+
+const lightTheme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, primary: brand.light },
+};
+const darkTheme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, primary: brand.dark },
+};
 
 function App(): React.JSX.Element {
   const scheme = useColorScheme();
@@ -42,7 +54,7 @@ function App(): React.JSX.Element {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <NavigationContainer theme={isDark ? DarkTheme : DefaultTheme}>
+      <NavigationContainer theme={isDark ? darkTheme : lightTheme}>
         <Stack.Navigator>
           <Stack.Screen
             name="Home"

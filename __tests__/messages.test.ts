@@ -6,6 +6,7 @@ import {
 } from '../src/protocol/messages';
 
 const IMAGE = 'aGVsbG8='; // "hello" base64
+const TOPIC = 'neha-0123456789abcdef0123456789abcdef';
 
 function captchaMsg(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
@@ -44,7 +45,7 @@ describe('parseServerMessage', () => {
     });
   });
 
-  it('parses ready', () => {
+  it('parses ready from a desktop older than the macro and alert fields', () => {
     const msg = parseServerMessage(
       JSON.stringify({
         type: 'ready',
@@ -54,7 +55,35 @@ describe('parseServerMessage', () => {
         interactive: true,
       }),
     );
-    expect(msg).toMatchObject({ type: 'ready', interactive: true });
+    expect(msg).toEqual({
+      type: 'ready',
+      pcId: 'stable-id',
+      name: 'PC-NAME',
+      interactive: true,
+      macro: 'none',
+      pushServer: null,
+      pushTopic: null,
+    });
+  });
+
+  it('parses the macro key, alert server and this phone topic from ready', () => {
+    const msg = parseServerMessage(
+      JSON.stringify({
+        type: 'ready',
+        v: 1,
+        pc_id: 'stable-id',
+        name: 'PC-NAME',
+        interactive: false,
+        macro: 'paused',
+        push_server: 'https://ntfy.sh',
+        push_topic: TOPIC,
+      }),
+    );
+    expect(msg).toMatchObject({
+      macro: 'paused',
+      pushServer: 'https://ntfy.sh',
+      pushTopic: TOPIC,
+    });
   });
 
   it('parses waiting and state', () => {
@@ -62,8 +91,52 @@ describe('parseServerMessage', () => {
       parseServerMessage(JSON.stringify({ type: 'waiting', interactive: false })),
     ).toEqual({ type: 'waiting', interactive: false });
     expect(
-      parseServerMessage(JSON.stringify({ type: 'state', interactive: true })),
-    ).toEqual({ type: 'state', interactive: true });
+      parseServerMessage(
+        JSON.stringify({
+          type: 'state',
+          interactive: true,
+          macro: 'running',
+          push_server: 'http://192.168.1.5:8080',
+        }),
+      ),
+    ).toEqual({
+      type: 'state',
+      interactive: true,
+      macro: 'running',
+      pushServer: 'http://192.168.1.5:8080',
+    });
+  });
+
+  it('parses the topic the PC hands out and its withdrawal', () => {
+    expect(
+      parseServerMessage(JSON.stringify({ type: 'push', topic: TOPIC })),
+    ).toEqual({ type: 'push', topic: TOPIC });
+    expect(
+      parseServerMessage(JSON.stringify({ type: 'push', topic: null })),
+    ).toEqual({ type: 'push', topic: null });
+  });
+
+  it.each([
+    { type: 'state', interactive: true, macro: 'sleeping' },
+    { type: 'state', interactive: true, push_server: 'file:///etc/passwd' },
+    { type: 'state', interactive: true, push_server: 'https://ntfy.sh/x?y=1' },
+    { type: 'state', interactive: true, push_server: 'https://user@ntfy.sh' },
+    { type: 'push', topic: 'has/slash' },
+    { type: 'push', topic: 'has space' },
+    { type: 'push', topic: 5 },
+    { type: 'push', topic: 'x'.repeat(65) },
+  ])('rejects a malformed setting or topic: %j', message => {
+    expect(() => parseServerMessage(JSON.stringify(message))).toThrow(
+      MessageValidationError,
+    );
+  });
+
+  it('accepts the result of a macro press and of a test alert', () => {
+    for (const status of ['macro_off', 'push_off', 'push_failed']) {
+      expect(
+        parseServerMessage(JSON.stringify({ type: 'result', status })),
+      ).toEqual({ type: 'result', status });
+    }
   });
 
   it('parses captcha appeared with validated image data uri', () => {
@@ -79,7 +152,30 @@ describe('parseServerMessage', () => {
       interactive: false,
       expiresAtMs: 1_790_000_120_000,
       imageDataUri: `data:image/jpeg;base64,${IMAGE}`,
+      pointer: null,
     });
+  });
+
+  it('reads where the PC pointer is over the captcha', () => {
+    expect(
+      parseServerMessage(captchaMsg({ pointer: { x: 0.25, y: 1 } })),
+    ).toMatchObject({ pointer: { x: 0.25, y: 1 } });
+  });
+
+  it('shows no pointer rather than dropping a picture with a bad one', () => {
+    for (const pointer of [
+      { x: 1.2, y: 0.5 },
+      { x: '0.5', y: 0.5 },
+      { x: 0.5 },
+      [0.5, 0.5],
+      'here',
+      null,
+    ]) {
+      expect(parseServerMessage(captchaMsg({ pointer }))).toMatchObject({
+        frameId: 31,
+        pointer: null,
+      });
+    }
   });
 
   it('parses captcha updated and gone', () => {
@@ -105,6 +201,9 @@ describe('parseServerMessage', () => {
       'stale',
       'stream_off',
       'focus_mode',
+      'needs_admin',
+      'no_window',
+      'not_focused',
       'invalid',
       'error',
     ]) {

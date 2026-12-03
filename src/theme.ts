@@ -18,6 +18,9 @@ export interface AppColors {
   warning: ColorValue;
 }
 
+/** The purple of the desktop app. The light one is darker so white text on it stays readable. */
+export const brand = { light: '#7566E0', dark: '#8B7BFF' };
+
 const light: Record<keyof AppColors, string> = {
   background: '#FFFFFF',
   groupedBackground: '#F2F2F7',
@@ -25,7 +28,7 @@ const light: Record<keyof AppColors, string> = {
   text: '#000000',
   secondaryText: '#6C6C70',
   separator: '#C6C6C8',
-  tint: '#007AFF',
+  tint: brand.light,
   destructive: '#FF3B30',
   success: '#34C759',
   warning: '#FF9500',
@@ -38,7 +41,7 @@ const dark: Record<keyof AppColors, string> = {
   text: '#FFFFFF',
   secondaryText: '#98989F',
   separator: '#38383A',
-  tint: '#0A84FF',
+  tint: brand.dark,
   destructive: '#FF453A',
   success: '#30D158',
   warning: '#FF9F0A',

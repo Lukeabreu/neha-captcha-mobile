@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '../components/PrimaryButton';
+import { VersionNote } from '../components/VersionNote';
 import {
   hasNotificationPermission,
   requestNotificationPermission,
@@ -53,7 +54,7 @@ export function HelpScreen() {
       />
       <Section
         title="Notifications"
-        body="Notifications are local and only work while the app is running. When the system suspends the app in the background, the connection to your PC pauses and no alert can be shown. There are no push servers involved; everything stays on your network."
+        body="The app's own notifications are local and only work while it is running. When the system suspends it in the background, the connection to your PC pauses and it can show no alert."
       />
       {notificationsOn === false && (
         <View style={styles.actions}>
@@ -65,13 +66,22 @@ export function HelpScreen() {
         </View>
       )}
       <Section
-        title="Interactive mode"
-        body="When the desktop app enables interactive mode, you can type an answer, tap, or drag on the captcha image. Otherwise the captcha is shown here for reference and you solve it in the game on your PC."
+        title="Alerts while the app is closed"
+        body="For an alert when this app is closed, turn on Remote alerts in the desktop app's settings, then turn on alerts on the paired PC's screen here and subscribe the free ntfy app to the topic shown. The alert travels over the internet through the ntfy server and never contains the captcha picture or answer."
+      />
+      <Section
+        title="Answering from the phone"
+        body="When Allow answers is on in the desktop app's settings, what you type here is entered in the game key by key, and a tap or drag on the captcha image is repeated there. Otherwise the captcha is shown here for reference and you solve it in the game on your PC."
+      />
+      <Section
+        title="Pausing a macro"
+        body="When a macro pause key is set in the desktop app, the PC's screen here has a Pause Macro button that presses that key on the PC. The PC cannot read the macro tool, so check that the macro really stopped."
       />
       <Section
         title="Re-pairing"
         body="If the PC stops recognizing this phone, remove the saved PC from the list and pair again with a fresh QR code."
       />
+      <VersionNote />
     </ScrollView>
   );
 }

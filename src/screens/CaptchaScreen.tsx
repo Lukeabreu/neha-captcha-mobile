@@ -2,7 +2,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, {
   useCallback,
   useEffect,
-  useMemo,
   useReducer,
   useRef,
   useState,
@@ -11,17 +10,21 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
-  PanResponder,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
+import { LiveKeyboard } from '../components/LiveKeyboard';
+import { PointerMarker } from '../components/PointerMarker';
+import { MacroCard } from '../components/MacroCard';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { ResultNote } from '../components/ResultNote';
+import { RemoteAlertsCard } from '../components/RemoteAlertsCard';
 import { StatusBanner } from '../components/StatusBanner';
+import { useCaptchaGestures } from '../hooks/useCaptchaGestures';
 import { formatCountdown, useCountdown } from '../hooks/useCountdown';
 import { RootStackParamList } from '../navigation/types';
 import {
@@ -34,23 +37,19 @@ import {
   notifyCaptchaAppeared,
   requestNotificationPermission,
 } from '../notifications/notifications';
+import { shownPointer } from '../protocol/pointer';
 import {
-  buildAnswerCommand,
-  buildClickCommand,
-  buildDragCommand,
-  appendDragPoint,
-  normalizePoint,
-} from '../protocol/commands';
-import { NormalizedPoint, ResultStatus, SavedPc, ServerMessage } from '../protocol/types';
+  ClientCommand,
+  ResultStatus,
+  SavedPc,
+  ServerMessage,
+} from '../protocol/types';
 import {
   CaptchaScreenState,
   initialCaptchaScreenState,
   reduceServerMessage,
 } from '../state/captchaReducer';
-import {
-  deleteAuthToken,
-  getAuthToken,
-} from '../storage/credentials';
+import { deleteAuthToken, getAuthToken } from '../storage/credentials';
 import { getSavedPc, removeSavedPc } from '../storage/pcStore';
 import { useAppColors } from '../theme';
 
@@ -67,26 +66,6 @@ function reducer(
   return reduceServerMessage(screen, action.message, Date.now()).state;
 }
 
-function resultText(status: ResultStatus): string {
-  switch (status) {
-    case 'sent':
-      return 'Sent to PC.';
-    case 'stale':
-      return 'Too late — the captcha on the PC already changed.';
-    case 'stream_off':
-      return 'The PC is not streaming a captcha right now.';
-    case 'focus_mode':
-      return 'The PC is in focus mode and ignored the input.';
-    case 'invalid':
-      return 'The PC rejected the input as invalid.';
-    default:
-      return 'The PC reported an error.';
-  }
-}
-
-const TAP_MAX_POINTS = 4;
-const TAP_MAX_DISTANCE_PX = 12;
-
 export function CaptchaScreen({ route, navigation }: Props) {
   const colors = useAppColors();
   const { pcId } = route.params;
@@ -96,8 +75,6 @@ export function CaptchaScreen({ route, navigation }: Props) {
   const [status, setStatus] = useState<ConnectionStatus>('idle');
   const [statusDetail, setStatusDetail] = useState<StatusDetail | undefined>();
   const [notificationsOn, setNotificationsOn] = useState<boolean | null>(null);
-  const [answer, setAnswer] = useState('');
-  const [answerError, setAnswerError] = useState<string | null>(null);
 
   const [screen, dispatch] = useReducer(
     reducer,
@@ -107,10 +84,6 @@ export function CaptchaScreen({ route, navigation }: Props) {
 
   const connectionRef = useRef<PcConnection | null>(null);
   const pcNameRef = useRef('PC');
-  const imageLayout = useRef({ width: 0, height: 0 });
-  const dragPoints = useRef<NormalizedPoint[]>([]);
-  const dragDistance = useRef(0);
-  const lastTouch = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     navigation.setOptions({ title: pc?.name ?? 'Captcha' });
@@ -203,93 +176,24 @@ export function CaptchaScreen({ route, navigation }: Props) {
     }
   }, [captcha, screen.notifiedSessionIds, notifyIfNeeded]);
 
-  const sendAnswer = useCallback(() => {
-    if (!captcha || !canInteract) {
-      return;
-    }
-    try {
-      const command = buildAnswerCommand(captcha.frameId, answer);
-      if (connectionRef.current?.sendCommand(command)) {
-        setAnswer('');
-        setAnswerError(null);
-      } else {
-        setAnswerError('Not connected. Your answer was not sent.');
-      }
-    } catch (error) {
-      setAnswerError(
-        error instanceof Error ? error.message : 'Answer is not valid.',
-      );
-    }
-  }, [answer, captcha, canInteract]);
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => canInteract,
-        onMoveShouldSetPanResponder: () => canInteract,
-        onPanResponderGrant: evt => {
-          const { locationX, locationY } = evt.nativeEvent;
-          dragPoints.current = [
-            normalizePoint(
-              locationX,
-              locationY,
-              imageLayout.current.width,
-              imageLayout.current.height,
-            ),
-          ];
-          dragDistance.current = 0;
-          lastTouch.current = { x: locationX, y: locationY };
-        },
-        onPanResponderMove: evt => {
-          const { locationX, locationY } = evt.nativeEvent;
-          dragDistance.current += Math.hypot(
-            locationX - lastTouch.current.x,
-            locationY - lastTouch.current.y,
-          );
-          lastTouch.current = { x: locationX, y: locationY };
-          dragPoints.current = appendDragPoint(
-            dragPoints.current,
-            normalizePoint(
-              locationX,
-              locationY,
-              imageLayout.current.width,
-              imageLayout.current.height,
-            ),
-          );
-        },
-        onPanResponderRelease: () => {
-          const current = captcha;
-          if (!current || !connectionRef.current) {
-            dragPoints.current = [];
-            return;
-          }
-          const isTap =
-            dragPoints.current.length <= TAP_MAX_POINTS ||
-            dragDistance.current < TAP_MAX_DISTANCE_PX;
-          try {
-            if (isTap) {
-              const point = dragPoints.current[0] ?? { x: 0, y: 0 };
-              connectionRef.current.sendCommand(
-                buildClickCommand(current.frameId, point.x, point.y),
-              );
-            } else {
-              connectionRef.current.sendCommand(
-                buildDragCommand(current.frameId, dragPoints.current),
-              );
-            }
-          } catch {
-            // drag with <2 points after filtering; ignore
-          }
-          dragPoints.current = [];
-          dragDistance.current = 0;
-        },
-        onPanResponderTerminate: () => {
-          dragPoints.current = [];
-          dragDistance.current = 0;
-        },
-      }),
-    [canInteract, captcha],
+  const send = useCallback((command: ClientCommand) => {
+    connectionRef.current?.sendCommand(command);
+  }, []);
+  const toggleMacro = useCallback(() => send({ type: 'macro_toggle' }), [send]);
+  const turnAlertsOn = useCallback(
+    () => send({ type: 'push_register' }),
+    [send],
   );
+  const turnAlertsOff = useCallback(
+    () => send({ type: 'push_unregister' }),
+    [send],
+  );
+  const testAlerts = useCallback(() => send({ type: 'push_test' }), [send]);
+  const gestures = useCaptchaGestures({
+    canInteract,
+    frameId: captcha ? captcha.frameId : null,
+    send,
+  });
 
   const enableNotifications = useCallback(() => {
     void (async () => {
@@ -315,6 +219,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
           style: 'destructive',
           onPress: () => {
             void (async () => {
+              // While the PC can still be told, so it stops alerting this phone.
+              connectionRef.current?.sendCommand({ type: 'push_unregister' });
               connectionRef.current?.stop();
               await deleteAuthToken(pcId);
               await removeSavedPc(pcId);
@@ -334,7 +240,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
   if (loadError !== null) {
     return (
       <View
-        style={[styles.center, { backgroundColor: colors.groupedBackground }]}>
+        style={[styles.center, { backgroundColor: colors.groupedBackground }]}
+      >
         <Text style={[styles.errorText, { color: colors.text }]}>
           {loadError}
         </Text>
@@ -344,15 +251,22 @@ export function CaptchaScreen({ route, navigation }: Props) {
   }
 
   const showUnauthorized = status === 'unauthorized';
+  const lastStatus =
+    screen.lastResult === null
+      ? null
+      : (screen.lastResult.status as ResultStatus);
 
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.groupedBackground }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}>
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
+    >
       <ScrollView
         contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled">
+        scrollEnabled={!gestures.touching}
+        keyboardShouldPersistTaps="handled"
+      >
         <StatusBanner status={status} detail={statusDetail} />
 
         {status === 'offline' && (
@@ -382,21 +296,29 @@ export function CaptchaScreen({ route, navigation }: Props) {
           </View>
         )}
 
+        {!showUnauthorized && (
+          <MacroCard
+            macro={screen.macro}
+            connected={status === 'ready'}
+            onToggle={toggleMacro}
+          />
+        )}
+
         {!showUnauthorized && captcha === null && status === 'ready' && (
           <View style={styles.waiting}>
             <Text style={[styles.waitingTitle, { color: colors.text }]}>
               Waiting for a captcha
             </Text>
             <Text style={[styles.body, { color: colors.secondaryText }]}>
-              Keep this screen open. When a captcha appears on {pc?.name ?? 'your PC'},
-              it will show up here.
+              Keep this screen open. When a captcha appears on{' '}
+              {pc?.name ?? 'your PC'}, it will show up here.
             </Text>
             {notificationsOn === false && (
               <View style={styles.actions}>
                 <PrimaryButton
                   title="Enable Notifications"
                   onPress={enableNotifications}
-                  accessibilityHint="Asks for permission to show captcha alerts while the app is open"
+                  accessibilityHint="Asks for permission to show captcha alerts while the app is running"
                 />
               </View>
             )}
@@ -406,28 +328,38 @@ export function CaptchaScreen({ route, navigation }: Props) {
         {!showUnauthorized && captcha !== null && (
           <View>
             <View style={[styles.card, { backgroundColor: colors.card }]}>
-              <Image
-                source={{ uri: captcha.imageDataUri }}
-                style={[
-                  styles.captchaImage,
-                  { aspectRatio: captcha.width / captcha.height },
-                ]}
-                resizeMode="contain"
-                {...panResponder.panHandlers}
-                onLayout={evt => {
-                  imageLayout.current = {
-                    width: evt.nativeEvent.layout.width,
-                    height: evt.nativeEvent.layout.height,
-                  };
-                }}
-                accessibilityLabel="Captcha image"
-                accessibilityHint={
-                  captcha.interactive
-                    ? 'Tap to click or drag to draw on the captcha'
-                    : undefined
-                }
-                accessibilityIgnoresInvertColors
-              />
+              <View>
+                <Image
+                  source={{ uri: captcha.imageDataUri }}
+                  style={[
+                    styles.captchaImage,
+                    { aspectRatio: captcha.width / captcha.height },
+                  ]}
+                  resizeMode="contain"
+                  fadeDuration={0}
+                  {...gestures.panHandlers}
+                  onLayout={gestures.onLayout}
+                  accessibilityLabel="Captcha image"
+                  accessibilityHint={
+                    captcha.interactive
+                      ? 'Tap to click or drag to draw on the captcha'
+                      : undefined
+                  }
+                  accessibilityIgnoresInvertColors
+                />
+                <PointerMarker
+                  point={
+                    canInteract
+                      ? shownPointer(
+                          gestures.touch,
+                          gestures.touching,
+                          captcha.pointer,
+                          Date.now(),
+                        )
+                      : null
+                  }
+                />
+              </View>
             </View>
 
             <Text
@@ -440,76 +372,71 @@ export function CaptchaScreen({ route, navigation }: Props) {
                 expired
                   ? 'Captcha expired'
                   : `Time remaining ${formatCountdown(remainingMs)}`
-              }>
+              }
+            >
               {expired
                 ? 'Captcha expired'
                 : `Time remaining ${formatCountdown(remainingMs)}`}
             </Text>
 
+            {lastStatus !== null && <ResultNote status={lastStatus} />}
+
             {!captcha.interactive && (
-              <Text style={[styles.body, styles.openGame, { color: colors.secondaryText }]}>
-                Open the game on your PC
+              <Text
+                style={[
+                  styles.body,
+                  styles.openGame,
+                  { color: colors.secondaryText },
+                ]}
+              >
+                Open the game on your PC. To answer from this phone instead,
+                turn on Settings › Phone › Allow answers on the PC.
               </Text>
             )}
 
             {captcha.interactive && (
               <View style={styles.interactive}>
-                <Text
-                  style={[styles.label, { color: colors.secondaryText }]}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no">
-                  Answer
-                </Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.card,
-                      color: colors.text,
-                      borderColor: colors.separator,
-                    },
-                  ]}
-                  value={answer}
-                  onChangeText={setAnswer}
-                  placeholder="Type the captcha answer"
-                  placeholderTextColor={colors.secondaryText as string}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="send"
-                  maxLength={128}
-                  editable={canInteract}
-                  accessibilityLabel="Captcha answer"
-                  onSubmitEditing={sendAnswer}
+                <LiveKeyboard
+                  enabled={canInteract}
+                  frameId={captcha.frameId}
+                  sessionId={captcha.sessionId}
+                  send={send}
                 />
-                {answerError !== null && (
-                  <Text
-                    style={[styles.inlineError, { color: colors.destructive }]}
-                    accessibilityLiveRegion="polite">
-                    {answerError}
-                  </Text>
-                )}
-                <View style={styles.actions}>
+                <View style={styles.confirm}>
                   <PrimaryButton
-                    title="Send Answer"
-                    onPress={sendAnswer}
-                    disabled={!canInteract || answer.trim().length === 0}
-                    accessibilityHint="Sends the typed answer to your PC"
+                    title="Confirm"
+                    accessibilityLabel="Confirm on the PC"
+                    accessibilityHint="Clicks the captcha's Confirm button on your PC"
+                    disabled={!canInteract}
+                    onPress={() =>
+                      send({ type: 'confirm', frame_id: captcha.frameId })
+                    }
                   />
                 </View>
                 <Text style={[styles.hint, { color: colors.secondaryText }]}>
-                  You can also tap or drag directly on the captcha image.
+                  What you type goes to the PC key by key. Tap or drag on the
+                  picture to click and drag there. Confirm clicks the button
+                  below the picture on the PC.
                 </Text>
               </View>
             )}
-
-            {screen.lastResult !== null && (
-              <Text
-                style={[styles.result, { color: colors.secondaryText }]}
-                accessibilityLiveRegion="polite">
-                {resultText(screen.lastResult.status as ResultStatus)}
-              </Text>
-            )}
           </View>
+        )}
+
+        {!showUnauthorized && captcha === null && lastStatus !== null && (
+          <ResultNote status={lastStatus} />
+        )}
+
+        {!showUnauthorized && captcha === null && pc !== null && (
+          <RemoteAlertsCard
+            pcName={pc.name}
+            pushServer={screen.pushServer}
+            topic={screen.pushTopic}
+            connected={status === 'ready'}
+            onTurnOn={turnAlertsOn}
+            onTurnOff={turnAlertsOff}
+            onTest={testAlerts}
+          />
         )}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -583,30 +510,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 16,
   },
-  label: {
-    fontSize: 13,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-    marginLeft: 4,
-  },
-  input: {
-    minHeight: 50,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    fontSize: 17,
-  },
-  inlineError: {
-    marginTop: 8,
-    fontSize: 14,
+  confirm: {
+    marginTop: 12,
   },
   hint: {
     fontSize: 13,
     textAlign: 'center',
-  },
-  result: {
     marginTop: 12,
-    fontSize: 14,
-    textAlign: 'center',
   },
 });

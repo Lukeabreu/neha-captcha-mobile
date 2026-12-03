@@ -57,10 +57,12 @@ jobs:
               assert "assets/index.android.bundle" in apk.namelist(), "APK depends on Metro"
               assert apk.testzip() is None, "Corrupt APK"
           PY
+      - name: Name the APK after its version
+        run: cp android/app/build/outputs/apk/release/app-release.apk "neha-captcha-$(node -p "require('./package.json').version").apk"
       - uses: actions/upload-artifact@v7
         with:
           name: neha-captcha-android-release
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: neha-captcha-*.apk
           if-no-files-found: error
 
   ios:
@@ -103,9 +105,9 @@ jobs:
             build
           mkdir -p ios-ipa/Payload
           ditto ios-device-derived/Build/Products/Release-iphoneos/NehaCaptcha.app ios-ipa/Payload/NehaCaptcha.app
-          (cd ios-ipa && zip -q -r ../NehaCaptcha-iOS-unsigned.ipa Payload)
+          (cd ios-ipa && zip -q -r "../neha-captcha-$(node -p "require('./package.json').version")-unsigned.ipa" Payload)
       - uses: actions/upload-artifact@v7
         with:
           name: neha-captcha-ios-unsigned
-          path: NehaCaptcha-iOS-unsigned.ipa
+          path: neha-captcha-*-unsigned.ipa
           if-no-files-found: error

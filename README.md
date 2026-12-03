@@ -3,7 +3,7 @@
 React Native (CLI, no Expo) iOS + Android companion for the Neha Captcha
 desktop app. It pairs with your PC over the local network, shows captchas as
 they appear in the game and — when the desktop enables interactive mode —
-lets you answer, tap or drag directly from the phone.
+lets you type, tap or drag in the game directly from the phone.
 
 ## Prerequisites (macOS)
 
@@ -43,7 +43,8 @@ xcodebuild -workspace NehaCaptcha.xcworkspace -scheme NehaCaptcha \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-CI also produces `NehaCaptcha-iOS-unsigned.ipa` for iOS devices. This package
+CI names its packages after the version: `neha-captcha-<version>.apk` for
+Android and `neha-captcha-<version>-unsigned.ipa` for iOS devices. The IPA
 is **unsigned**: sign it with a tool such as AltStore or Sideloadly and your
 own Apple ID before installing it. It is not an App Store/TestFlight build and
 iOS cannot install it as-is. No Apple certificate or provisioning profile is
@@ -72,23 +73,59 @@ be allowed through the PC firewall (the worker listens on the port shown in
 the QR code, default 8765). Pairing QR codes expire; if the PC rejects one
 (already used or expired), show a fresh code and scan again.
 
-## Notifications (important limitation)
+## Notifications
 
-Alerts are **local notifications driven by the live WebSocket only**. They
-work while the app is running (including foreground). There is **no APNs /
-push server**: when iOS or Android suspends the app in the background, the
-socket pauses and no alert can be delivered. Keep the captcha screen open if
-you are waiting for a captcha. Notification permission is requested only
-from the explicit "Enable Notifications" buttons.
+The app's own alerts are **local notifications driven by the live WebSocket**.
+They work while the app is running (including foreground). When iOS or
+Android suspends the app in the background, the socket pauses and the app
+itself can show nothing. Notification permission is requested only from the
+explicit "Enable Notifications" buttons.
+
+### Alerts while the app is closed
+
+Optional, free, and with no Apple developer membership or Firebase project:
+the desktop publishes a short alert through [ntfy](https://ntfy.sh) and the
+ntfy app on the phone shows it.
+
+1. Install the ntfy app (App Store, Google Play or F-Droid).
+2. On the PC, turn on **Settings › Phone › Remote alerts**.
+3. Open the paired PC in this app and tap **Turn On** under *Alerts while the
+   app is closed*. The PC makes a private random topic for this phone.
+4. Tap **Subscribe in ntfy**. Where the link does not open ntfy, tap **+** in
+   ntfy and enter the topic by hand (**Share Topic** copies it).
+5. **Send Test** asks the PC for a test alert.
+
+The topic is the only secret: anyone who has it can read the alerts, which
+hold a fixed text and the PC's name, never the captcha picture or answer.
+**Turn Off** makes the PC forget it; pairing again does too. This app never
+contacts the ntfy server itself: the PC publishes and the ntfy app receives.
+A PC removed from the list while it is unreachable keeps alerting until
+its remote alerts are turned off or the phone is paired again; unsubscribing
+the topic in ntfy stops the alerts on the phone either way.
+
+## Pausing a macro
+
+When the desktop has a macro pause key configured, the PC's screen shows a
+**Pause Macro** / **Resume Macro** button. It asks the PC to press that key,
+whether or not interactive mode is on. The PC cannot read the macro tool's
+state, so the label only counts the presses made through Neha Captcha.
 
 ## Interactive mode
 
 - `interactive: false` (default desktop mode): the app shows the captcha
-  image, the text "Open the game on your PC" and the two-minute countdown.
-  No answer/tap/drag controls are rendered — solve it in the game on the PC.
-- `interactive: true`: an answer field with Send, plus tap and drag on the
-  captcha image, all sent with the latest `frame_id`. Controls are disabled
-  when the countdown expires or the connection drops.
+  image, the two-minute countdown and a note to open the game on the PC or
+  turn on **Settings › Phone › Allow answers** there. No typing/tap/drag
+  controls are rendered.
+- `interactive: true`: a live keyboard, plus tap and drag on the captcha
+  image, all sent with the latest `frame_id`. What is typed is entered on the
+  PC key by key (there is no answer to send), and opening the keyboard clicks
+  the captcha's answer field there. The text field in the app only echoes
+  what was typed on the phone; Esc, Tab, Backspace and Enter have buttons,
+  and **Confirm** clicks the captcha's confirm button, which the picture
+  leaves out. A refusal from the PC is shown in red under the countdown.
+  A ring on the picture marks the PC's pointer: the place just touched, then
+  what the PC reports with each picture. Controls are disabled when the
+  countdown expires or the connection drops.
 
 The countdown is driven solely by the server-supplied `expires_at`; image
 updates never restart it and only the first appearance notifies.
@@ -127,10 +164,23 @@ The desktop worker speaks plain `ws://` on the LAN.
   no retry loop).
 - **Server pushes**: `waiting`, `state`, `captcha` (`appeared` / `updated` /
   `gone`, `expires_at` in Unix ms = first appearance + 120000, base64 JPEG,
-  size-capped) and `result` (`sent`, `stale`, `stream_off`, `focus_mode`,
-  `invalid`, `error`).
-- **Commands** (interactive only): `answer` (1–128 chars, no NUL/newlines),
-  `click` (x/y normalized 0–1, clamped), `drag` (2–64 normalized points).
+  size-capped), `push` (`topic`: this phone's ntfy topic or null) and
+  `result` (`sent`, `stale`, `stream_off`, `focus_mode`, `macro_off`,
+  `push_off`, `push_failed`, `needs_admin`, `no_window`, `not_focused`, `invalid`, `error`).
+- `ready` and `state` carry the PC settings the phone mirrors: `interactive`,
+  `macro` (`none` / `running` / `paused`) and `push_server` (the ntfy server,
+  or null while remote alerts are off). `ready` also carries `push_topic`.
+  A desktop from before these fields is read as `none` / null.
+- **Commands** (interactive only): `click` (x/y normalized 0–1, clamped),
+  `drag` (2–64 normalized points, each with optional `t`, milliseconds since
+  the touch began), `focus_input` (click the answer field), `confirm` (click
+  the confirm button), `text` (1–64
+  characters, no control characters) and `key` (`backspace`, `enter`, `tab`
+  or `esc`). There are no modifiers or shortcuts.
+- A `captcha` picture may carry `pointer` (`{x, y}`, 0–1): the PC's pointer
+  when it is over the captcha. Absent or malformed means none is drawn.
+- **Commands** (always): `macro_toggle`, `push_register`, `push_unregister`,
+  `push_test`.
 
 ## CI
 

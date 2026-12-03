@@ -9,6 +9,7 @@ import { RootStackParamList } from '../navigation/types';
 import { hasCameraPermission } from '../permissions';
 import { parsePairingQr } from '../protocol/qr';
 import { QrErrorReason } from '../protocol/types';
+import { brand } from '../theme';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'ScanQr'>;
 
@@ -97,8 +98,8 @@ export function ScanQrScreen() {
         scanThrottleDelay={1000}
         onReadCode={onReadCode}
         showFrame
-        frameColor="#0A84FF"
-        laserColor="#0A84FF"
+        frameColor={brand.dark}
+        laserColor={brand.dark}
         accessibilityLabel="Camera view. Point at the pairing QR code shown by the desktop app."
       />
       <View style={styles.footer}>

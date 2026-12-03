@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { PrimaryButton } from '../components/PrimaryButton';
+import { VersionNote } from '../components/VersionNote';
 import { RootStackParamList } from '../navigation/types';
 import { SavedPc } from '../protocol/types';
 import { deleteAuthToken } from '../storage/credentials';
@@ -139,6 +140,7 @@ export function PcListScreen() {
             accessibilityHint="Starts pairing with a desktop PC using a QR code"
           />
         </View>
+        <VersionNote />
       </ScrollView>
     </View>
   );

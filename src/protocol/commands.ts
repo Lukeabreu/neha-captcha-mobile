@@ -2,7 +2,6 @@ import { ClientCommand, NormalizedPoint } from './types';
 
 export const MAX_DRAG_POINTS = 64;
 export const MIN_DRAG_POINTS = 2;
-export const MAX_ANSWER_CHARS = 128;
 
 export class CommandValidationError extends Error {
   constructor(detail: string) {
@@ -40,39 +39,6 @@ export function normalizePoint(
   };
 }
 
-/**
- * Append a drag sample, keeping the path within the protocol maximum.
- * Once the cap is hit the path is downsampled (every other point) so the
- * newest samples — including the release point — are preserved.
- */
-export function appendDragPoint(
-  points: NormalizedPoint[],
-  point: NormalizedPoint,
-): NormalizedPoint[] {
-  const next = [...points, point];
-  if (next.length <= MAX_DRAG_POINTS) {
-    return next;
-  }
-  const thinned = next.filter((_, index) => index % 2 === 0);
-  return thinned.slice(-MAX_DRAG_POINTS);
-}
-
-export function buildAnswerCommand(
-  frameId: number,
-  rawAnswer: string,
-): ClientCommand {
-  const answer = rawAnswer.trim();
-  if (answer.length === 0 || answer.length > MAX_ANSWER_CHARS) {
-    throw new CommandValidationError(
-      `answer must be 1-${MAX_ANSWER_CHARS} characters`,
-    );
-  }
-  if (answer.includes('\u0000') || /[\r\n]/.test(answer)) {
-    throw new CommandValidationError('answer contains forbidden characters');
-  }
-  return { type: 'answer', frame_id: frameId, answer };
-}
-
 export function buildClickCommand(
   frameId: number,
   x: number,
@@ -96,6 +62,10 @@ export function buildDragCommand(
   return {
     type: 'drag',
     frame_id: frameId,
-    points: points.map(p => ({ x: clamp01(p.x), y: clamp01(p.y) })),
+    points: points.map(p => ({
+      x: clamp01(p.x),
+      y: clamp01(p.y),
+      ...(p.t === undefined ? {} : { t: p.t }),
+    })),
   };
 }

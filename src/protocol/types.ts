@@ -1,3 +1,5 @@
+import { PicturePoint } from './pointer';
+
 export interface PairingQrPayload {
   v: 1;
   kind: 'neha-captcha-pair';
@@ -35,8 +37,30 @@ export type ResultStatus =
   | 'stale'
   | 'stream_off'
   | 'focus_mode'
+  | 'macro_off'
+  | 'push_off'
+  | 'push_failed'
+  | 'needs_admin'
+  | 'no_window'
+  | 'not_focused'
   | 'invalid'
   | 'error';
+
+/**
+ * The PC's macro pause key as it last left it. `none` means no key is set.
+ * The PC cannot read the macro tool, so running/paused only counts presses.
+ */
+export type MacroState = 'none' | 'running' | 'paused';
+
+/** Settings of the PC that the phone mirrors. */
+export interface PcSettings {
+  interactive: boolean;
+  macro: MacroState;
+  /** The ntfy server the PC publishes alerts to; null while they are off. */
+  pushServer: string | null;
+}
+
+export type LiveKey = 'backspace' | 'enter' | 'tab' | 'esc';
 
 export type CaptchaEvent = 'appeared' | 'updated' | 'gone';
 
@@ -51,6 +75,8 @@ export interface CaptchaPayload {
   expiresAtMs: number;
   /** data:image/jpeg;base64,... */
   imageDataUri: string;
+  /** The PC's pointer when it is over the captcha; the picture leaves it out. */
+  pointer: PicturePoint | null;
 }
 
 export type ServerMessage =
@@ -61,9 +87,16 @@ export type ServerMessage =
       authToken: string;
       interactive: boolean;
     }
-  | { type: 'ready'; pcId: string; name: string; interactive: boolean }
+  | ({
+      type: 'ready';
+      pcId: string;
+      name: string;
+      /** This phone's ntfy topic on that PC; null until alerts are turned on. */
+      pushTopic: string | null;
+    } & PcSettings)
   | { type: 'waiting'; interactive: boolean }
-  | { type: 'state'; interactive: boolean }
+  | ({ type: 'state' } & PcSettings)
+  | { type: 'push'; topic: string | null }
   | ({ type: 'captcha'; event: 'appeared' | 'updated' } & CaptchaPayload)
   | {
       type: 'captcha';
@@ -78,12 +111,23 @@ export type ServerMessage =
 export interface NormalizedPoint {
   x: number;
   y: number;
+  /** Milliseconds since the gesture began; the desktop paces a drag by it. */
+  t?: number;
 }
 
 export type ClientCommand =
-  | { type: 'answer'; frame_id: number; answer: string }
   | { type: 'click'; frame_id: number; x: number; y: number }
-  | { type: 'drag'; frame_id: number; points: NormalizedPoint[] };
+  | { type: 'drag'; frame_id: number; points: NormalizedPoint[] }
+  /** Clicks the captcha's answer field on the PC, so typing lands there. */
+  | { type: 'focus_input'; frame_id: number }
+  /** Clicks the captcha's Confirm button on the PC, which the picture leaves out. */
+  | { type: 'confirm'; frame_id: number }
+  | { type: 'text'; frame_id: number; text: string }
+  | { type: 'key'; frame_id: number; key: LiveKey }
+  | { type: 'macro_toggle' }
+  | { type: 'push_register' }
+  | { type: 'push_unregister' }
+  | { type: 'push_test' };
 
 export interface SavedPc {
   pcId: string;
