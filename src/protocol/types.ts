@@ -78,6 +78,8 @@ export type ServerMessage =
 export interface NormalizedPoint {
   x: number;
   y: number;
+  /** Milliseconds since the gesture began; the desktop paces a drag by it. */
+  t?: number;
 }
 
 export type ClientCommand =

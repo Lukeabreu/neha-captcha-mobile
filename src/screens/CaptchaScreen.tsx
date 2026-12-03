@@ -2,7 +2,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, {
   useCallback,
   useEffect,
-  useMemo,
   useReducer,
   useRef,
   useState,
@@ -11,7 +10,6 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
-  PanResponder,
   Platform,
   ScrollView,
   StyleSheet,
@@ -22,6 +20,7 @@ import {
 
 import { PrimaryButton } from '../components/PrimaryButton';
 import { StatusBanner } from '../components/StatusBanner';
+import { useCaptchaGestures } from '../hooks/useCaptchaGestures';
 import { formatCountdown, useCountdown } from '../hooks/useCountdown';
 import { RootStackParamList } from '../navigation/types';
 import {
@@ -34,23 +33,19 @@ import {
   notifyCaptchaAppeared,
   requestNotificationPermission,
 } from '../notifications/notifications';
+import { buildAnswerCommand } from '../protocol/commands';
 import {
-  buildAnswerCommand,
-  buildClickCommand,
-  buildDragCommand,
-  appendDragPoint,
-  normalizePoint,
-} from '../protocol/commands';
-import { NormalizedPoint, ResultStatus, SavedPc, ServerMessage } from '../protocol/types';
+  ClientCommand,
+  ResultStatus,
+  SavedPc,
+  ServerMessage,
+} from '../protocol/types';
 import {
   CaptchaScreenState,
   initialCaptchaScreenState,
   reduceServerMessage,
 } from '../state/captchaReducer';
-import {
-  deleteAuthToken,
-  getAuthToken,
-} from '../storage/credentials';
+import { deleteAuthToken, getAuthToken } from '../storage/credentials';
 import { getSavedPc, removeSavedPc } from '../storage/pcStore';
 import { useAppColors } from '../theme';
 
@@ -84,9 +79,6 @@ function resultText(status: ResultStatus): string {
   }
 }
 
-const TAP_MAX_POINTS = 4;
-const TAP_MAX_DISTANCE_PX = 12;
-
 export function CaptchaScreen({ route, navigation }: Props) {
   const colors = useAppColors();
   const { pcId } = route.params;
@@ -107,10 +99,6 @@ export function CaptchaScreen({ route, navigation }: Props) {
 
   const connectionRef = useRef<PcConnection | null>(null);
   const pcNameRef = useRef('PC');
-  const imageLayout = useRef({ width: 0, height: 0 });
-  const dragPoints = useRef<NormalizedPoint[]>([]);
-  const dragDistance = useRef(0);
-  const lastTouch = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     navigation.setOptions({ title: pc?.name ?? 'Captcha' });
@@ -222,74 +210,14 @@ export function CaptchaScreen({ route, navigation }: Props) {
     }
   }, [answer, captcha, canInteract]);
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => canInteract,
-        onMoveShouldSetPanResponder: () => canInteract,
-        onPanResponderGrant: evt => {
-          const { locationX, locationY } = evt.nativeEvent;
-          dragPoints.current = [
-            normalizePoint(
-              locationX,
-              locationY,
-              imageLayout.current.width,
-              imageLayout.current.height,
-            ),
-          ];
-          dragDistance.current = 0;
-          lastTouch.current = { x: locationX, y: locationY };
-        },
-        onPanResponderMove: evt => {
-          const { locationX, locationY } = evt.nativeEvent;
-          dragDistance.current += Math.hypot(
-            locationX - lastTouch.current.x,
-            locationY - lastTouch.current.y,
-          );
-          lastTouch.current = { x: locationX, y: locationY };
-          dragPoints.current = appendDragPoint(
-            dragPoints.current,
-            normalizePoint(
-              locationX,
-              locationY,
-              imageLayout.current.width,
-              imageLayout.current.height,
-            ),
-          );
-        },
-        onPanResponderRelease: () => {
-          const current = captcha;
-          if (!current || !connectionRef.current) {
-            dragPoints.current = [];
-            return;
-          }
-          const isTap =
-            dragPoints.current.length <= TAP_MAX_POINTS ||
-            dragDistance.current < TAP_MAX_DISTANCE_PX;
-          try {
-            if (isTap) {
-              const point = dragPoints.current[0] ?? { x: 0, y: 0 };
-              connectionRef.current.sendCommand(
-                buildClickCommand(current.frameId, point.x, point.y),
-              );
-            } else {
-              connectionRef.current.sendCommand(
-                buildDragCommand(current.frameId, dragPoints.current),
-              );
-            }
-          } catch {
-            // drag with <2 points after filtering; ignore
-          }
-          dragPoints.current = [];
-          dragDistance.current = 0;
-        },
-        onPanResponderTerminate: () => {
-          dragPoints.current = [];
-          dragDistance.current = 0;
-        },
-      }),
-    [canInteract, captcha],
-  );
+  const sendGesture = useCallback((command: ClientCommand) => {
+    connectionRef.current?.sendCommand(command);
+  }, []);
+  const gestures = useCaptchaGestures({
+    canInteract,
+    frameId: captcha ? captcha.frameId : null,
+    send: sendGesture,
+  });
 
   const enableNotifications = useCallback(() => {
     void (async () => {
@@ -334,7 +262,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
   if (loadError !== null) {
     return (
       <View
-        style={[styles.center, { backgroundColor: colors.groupedBackground }]}>
+        style={[styles.center, { backgroundColor: colors.groupedBackground }]}
+      >
         <Text style={[styles.errorText, { color: colors.text }]}>
           {loadError}
         </Text>
@@ -349,10 +278,13 @@ export function CaptchaScreen({ route, navigation }: Props) {
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.groupedBackground }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}>
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
+    >
       <ScrollView
         contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled">
+        scrollEnabled={!gestures.touching}
+        keyboardShouldPersistTaps="handled"
+      >
         <StatusBanner status={status} detail={statusDetail} />
 
         {status === 'offline' && (
@@ -388,8 +320,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
               Waiting for a captcha
             </Text>
             <Text style={[styles.body, { color: colors.secondaryText }]}>
-              Keep this screen open. When a captcha appears on {pc?.name ?? 'your PC'},
-              it will show up here.
+              Keep this screen open. When a captcha appears on{' '}
+              {pc?.name ?? 'your PC'}, it will show up here.
             </Text>
             {notificationsOn === false && (
               <View style={styles.actions}>
@@ -413,13 +345,9 @@ export function CaptchaScreen({ route, navigation }: Props) {
                   { aspectRatio: captcha.width / captcha.height },
                 ]}
                 resizeMode="contain"
-                {...panResponder.panHandlers}
-                onLayout={evt => {
-                  imageLayout.current = {
-                    width: evt.nativeEvent.layout.width,
-                    height: evt.nativeEvent.layout.height,
-                  };
-                }}
+                fadeDuration={0}
+                {...gestures.panHandlers}
+                onLayout={gestures.onLayout}
                 accessibilityLabel="Captcha image"
                 accessibilityHint={
                   captcha.interactive
@@ -440,14 +368,21 @@ export function CaptchaScreen({ route, navigation }: Props) {
                 expired
                   ? 'Captcha expired'
                   : `Time remaining ${formatCountdown(remainingMs)}`
-              }>
+              }
+            >
               {expired
                 ? 'Captcha expired'
                 : `Time remaining ${formatCountdown(remainingMs)}`}
             </Text>
 
             {!captcha.interactive && (
-              <Text style={[styles.body, styles.openGame, { color: colors.secondaryText }]}>
+              <Text
+                style={[
+                  styles.body,
+                  styles.openGame,
+                  { color: colors.secondaryText },
+                ]}
+              >
                 Open the game on your PC
               </Text>
             )}
@@ -457,7 +392,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
                 <Text
                   style={[styles.label, { color: colors.secondaryText }]}
                   accessibilityElementsHidden
-                  importantForAccessibility="no">
+                  importantForAccessibility="no"
+                >
                   Answer
                 </Text>
                 <TextInput
@@ -484,7 +420,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
                 {answerError !== null && (
                   <Text
                     style={[styles.inlineError, { color: colors.destructive }]}
-                    accessibilityLiveRegion="polite">
+                    accessibilityLiveRegion="polite"
+                  >
                     {answerError}
                   </Text>
                 )}
@@ -505,7 +442,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
             {screen.lastResult !== null && (
               <Text
                 style={[styles.result, { color: colors.secondaryText }]}
-                accessibilityLiveRegion="polite">
+                accessibilityLiveRegion="polite"
+              >
                 {resultText(screen.lastResult.status as ResultStatus)}
               </Text>
             )}

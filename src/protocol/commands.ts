@@ -40,23 +40,6 @@ export function normalizePoint(
   };
 }
 
-/**
- * Append a drag sample, keeping the path within the protocol maximum.
- * Once the cap is hit the path is downsampled (every other point) so the
- * newest samples — including the release point — are preserved.
- */
-export function appendDragPoint(
-  points: NormalizedPoint[],
-  point: NormalizedPoint,
-): NormalizedPoint[] {
-  const next = [...points, point];
-  if (next.length <= MAX_DRAG_POINTS) {
-    return next;
-  }
-  const thinned = next.filter((_, index) => index % 2 === 0);
-  return thinned.slice(-MAX_DRAG_POINTS);
-}
-
 export function buildAnswerCommand(
   frameId: number,
   rawAnswer: string,
@@ -96,6 +79,10 @@ export function buildDragCommand(
   return {
     type: 'drag',
     frame_id: frameId,
-    points: points.map(p => ({ x: clamp01(p.x), y: clamp01(p.y) })),
+    points: points.map(p => ({
+      x: clamp01(p.x),
+      y: clamp01(p.y),
+      ...(p.t === undefined ? {} : { t: p.t }),
+    })),
   };
 }

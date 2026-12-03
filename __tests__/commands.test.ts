@@ -1,5 +1,4 @@
 import {
-  appendDragPoint,
   buildAnswerCommand,
   buildClickCommand,
   buildDragCommand,
@@ -94,18 +93,5 @@ describe('buildDragCommand', () => {
         { x: 1, y: 0 },
       ],
     });
-  });
-});
-
-describe('appendDragPoint', () => {
-  it('keeps the path within the protocol maximum and keeps recent points', () => {
-    let points = [{ x: 0, y: 0 }];
-    for (let i = 1; i <= 500; i += 1) {
-      points = appendDragPoint(points, { x: i / 500, y: i / 500 });
-      expect(points.length).toBeLessThanOrEqual(MAX_DRAG_POINTS);
-    }
-    const last = points[points.length - 1];
-    expect(last).toEqual({ x: 1, y: 1 });
-    expect(points.length).toBeGreaterThanOrEqual(2);
   });
 });
