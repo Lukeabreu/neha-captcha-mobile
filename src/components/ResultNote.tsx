@@ -21,7 +21,7 @@ export function resultText(status: ResultStatus): string {
     case 'push_failed':
       return 'The PC could not reach the alert server, so no test was sent. Check its internet connection and firewall.';
     case 'needs_admin':
-      return 'The game runs as administrator. On the PC, turn on Settings › Phone › Run as administrator in Neha Captcha.';
+      return 'The game runs as administrator and Neha Captcha on the PC does not. Update it there, or start it as administrator.';
     case 'no_window':
       return 'The PC could not find the captcha window.';
     case 'not_focused':
