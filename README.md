@@ -3,7 +3,7 @@
 React Native (CLI, no Expo) iOS + Android companion for the Neha Captcha
 desktop app. It pairs with your PC over the local network, shows captchas as
 they appear in the game and — when the desktop enables interactive mode —
-lets you answer, tap or drag directly from the phone.
+lets you type, tap or drag in the game directly from the phone.
 
 ## Prerequisites (macOS)
 
@@ -113,11 +113,14 @@ state, so the label only counts the presses made through Neha Captcha.
 
 - `interactive: false` (default desktop mode): the app shows the captcha
   image, the two-minute countdown and a note to open the game on the PC or
-  turn on **Settings › Phone › Allow answers** there. No answer/tap/drag
+  turn on **Settings › Phone › Allow answers** there. No typing/tap/drag
   controls are rendered.
-- `interactive: true`: an answer field with Send, plus tap and drag on the
-  captcha image, all sent with the latest `frame_id`. Controls are disabled
-  when the countdown expires or the connection drops.
+- `interactive: true`: a live keyboard, plus tap and drag on the captcha
+  image, all sent with the latest `frame_id`. What is typed is entered on the
+  PC key by key (there is no answer to send), and opening the keyboard clicks
+  the captcha's answer field there. The text field in the app only echoes
+  what was typed on the phone. Controls are disabled when the countdown
+  expires or the connection drops.
 
 The countdown is driven solely by the server-supplied `expires_at`; image
 updates never restart it and only the first appearance notifies.
@@ -158,14 +161,16 @@ The desktop worker speaks plain `ws://` on the LAN.
   `gone`, `expires_at` in Unix ms = first appearance + 120000, base64 JPEG,
   size-capped), `push` (`topic`: this phone's ntfy topic or null) and
   `result` (`sent`, `stale`, `stream_off`, `focus_mode`, `macro_off`,
-  `push_off`, `invalid`, `error`).
+  `push_off`, `needs_admin`, `no_window`, `not_focused`, `invalid`, `error`).
 - `ready` and `state` carry the PC settings the phone mirrors: `interactive`,
   `macro` (`none` / `running` / `paused`) and `push_server` (the ntfy server,
   or null while remote alerts are off). `ready` also carries `push_topic`.
   A desktop from before these fields is read as `none` / null.
-- **Commands** (interactive only): `answer` (1–128 chars, no NUL/newlines),
-  `click` (x/y normalized 0–1, clamped), `drag` (2–64 normalized points,
-  each with optional `t`, milliseconds since the touch began).
+- **Commands** (interactive only): `click` (x/y normalized 0–1, clamped),
+  `drag` (2–64 normalized points, each with optional `t`, milliseconds since
+  the touch began), `focus_input` (click the answer field), `text` (1–64
+  characters, no control characters) and `key` (`backspace` or `enter`; the
+  desktop also takes `tab` and `esc`). There are no modifiers or shortcuts.
 - **Commands** (always): `macro_toggle`, `push_register`, `push_unregister`,
   `push_test`.
 

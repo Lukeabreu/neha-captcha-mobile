@@ -178,6 +178,9 @@ describe('parseServerMessage', () => {
       'stale',
       'stream_off',
       'focus_mode',
+      'needs_admin',
+      'no_window',
+      'not_focused',
       'invalid',
       'error',
     ]) {

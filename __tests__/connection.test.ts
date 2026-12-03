@@ -292,7 +292,7 @@ describe('PcConnection reconnect behavior', () => {
 describe('PcConnection command gating', () => {
   it('only sends commands while connected and ready', () => {
     const h = makeHarness();
-    const command = { type: 'answer' as const, frame_id: 1, answer: 'abc' };
+    const command = { type: 'text' as const, frame_id: 1, text: 'abc' };
 
     expect(h.connection.sendCommand(command)).toBe(false);
 

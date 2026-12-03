@@ -37,6 +37,9 @@ export type ResultStatus =
   | 'focus_mode'
   | 'macro_off'
   | 'push_off'
+  | 'needs_admin'
+  | 'no_window'
+  | 'not_focused'
   | 'invalid'
   | 'error';
 
@@ -106,9 +109,12 @@ export interface NormalizedPoint {
 }
 
 export type ClientCommand =
-  | { type: 'answer'; frame_id: number; answer: string }
   | { type: 'click'; frame_id: number; x: number; y: number }
   | { type: 'drag'; frame_id: number; points: NormalizedPoint[] }
+  /** Clicks the captcha's answer field on the PC, so typing lands there. */
+  | { type: 'focus_input'; frame_id: number }
+  | { type: 'text'; frame_id: number; text: string }
+  | { type: 'key'; frame_id: number; key: 'backspace' | 'enter' | 'tab' | 'esc' }
   | { type: 'macro_toggle' }
   | { type: 'push_register' }
   | { type: 'push_unregister' }

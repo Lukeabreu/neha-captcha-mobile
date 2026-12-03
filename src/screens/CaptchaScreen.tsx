@@ -14,10 +14,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
+import { LiveKeyboard } from '../components/LiveKeyboard';
 import { MacroCard } from '../components/MacroCard';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { RemoteAlertsCard } from '../components/RemoteAlertsCard';
@@ -35,7 +35,6 @@ import {
   notifyCaptchaAppeared,
   requestNotificationPermission,
 } from '../notifications/notifications';
-import { buildAnswerCommand } from '../protocol/commands';
 import {
   ClientCommand,
   ResultStatus,
@@ -78,6 +77,12 @@ function resultText(status: ResultStatus): string {
       return 'The PC has no macro pause key set.';
     case 'push_off':
       return 'Remote alerts are off on the PC, so no test was sent.';
+    case 'needs_admin':
+      return 'The game runs as administrator. Run Neha Captcha on the PC as administrator too.';
+    case 'no_window':
+      return 'The PC could not find the captcha window.';
+    case 'not_focused':
+      return 'The PC could not bring the captcha window to the front, so nothing was entered.';
     case 'invalid':
       return 'The PC rejected the input as invalid.';
     default:
@@ -94,8 +99,6 @@ export function CaptchaScreen({ route, navigation }: Props) {
   const [status, setStatus] = useState<ConnectionStatus>('idle');
   const [statusDetail, setStatusDetail] = useState<StatusDetail | undefined>();
   const [notificationsOn, setNotificationsOn] = useState<boolean | null>(null);
-  const [answer, setAnswer] = useState('');
-  const [answerError, setAnswerError] = useState<string | null>(null);
 
   const [screen, dispatch] = useReducer(
     reducer,
@@ -196,25 +199,6 @@ export function CaptchaScreen({ route, navigation }: Props) {
       notifyIfNeeded(captcha.sessionId);
     }
   }, [captcha, screen.notifiedSessionIds, notifyIfNeeded]);
-
-  const sendAnswer = useCallback(() => {
-    if (!captcha || !canInteract) {
-      return;
-    }
-    try {
-      const command = buildAnswerCommand(captcha.frameId, answer);
-      if (connectionRef.current?.sendCommand(command)) {
-        setAnswer('');
-        setAnswerError(null);
-      } else {
-        setAnswerError('Not connected. Your answer was not sent.');
-      }
-    } catch (error) {
-      setAnswerError(
-        error instanceof Error ? error.message : 'Answer is not valid.',
-      );
-    }
-  }, [answer, captcha, canInteract]);
 
   const send = useCallback((command: ClientCommand) => {
     connectionRef.current?.sendCommand(command);
@@ -419,52 +403,15 @@ export function CaptchaScreen({ route, navigation }: Props) {
 
             {captcha.interactive && (
               <View style={styles.interactive}>
-                <Text
-                  style={[styles.label, { color: colors.secondaryText }]}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                >
-                  Answer
-                </Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.card,
-                      color: colors.text,
-                      borderColor: colors.separator,
-                    },
-                  ]}
-                  value={answer}
-                  onChangeText={setAnswer}
-                  placeholder="Type the captcha answer"
-                  placeholderTextColor={colors.secondaryText as string}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="send"
-                  maxLength={128}
-                  editable={canInteract}
-                  accessibilityLabel="Captcha answer"
-                  onSubmitEditing={sendAnswer}
+                <LiveKeyboard
+                  enabled={canInteract}
+                  frameId={captcha.frameId}
+                  sessionId={captcha.sessionId}
+                  send={send}
                 />
-                {answerError !== null && (
-                  <Text
-                    style={[styles.inlineError, { color: colors.destructive }]}
-                    accessibilityLiveRegion="polite"
-                  >
-                    {answerError}
-                  </Text>
-                )}
-                <View style={styles.actions}>
-                  <PrimaryButton
-                    title="Send Answer"
-                    onPress={sendAnswer}
-                    disabled={!canInteract || answer.trim().length === 0}
-                    accessibilityHint="Sends the typed answer to your PC"
-                  />
-                </View>
                 <Text style={[styles.hint, { color: colors.secondaryText }]}>
-                  You can also tap or drag directly on the captcha image.
+                  What you type goes to the PC key by key. Tap or drag on the
+                  picture to click and drag there.
                 </Text>
               </View>
             )}
@@ -563,26 +510,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 16,
   },
-  label: {
-    fontSize: 13,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-    marginLeft: 4,
-  },
-  input: {
-    minHeight: 50,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    fontSize: 17,
-  },
-  inlineError: {
-    marginTop: 8,
-    fontSize: 14,
-  },
   hint: {
     fontSize: 13,
     textAlign: 'center',
+    marginTop: 12,
   },
   result: {
     marginTop: 12,

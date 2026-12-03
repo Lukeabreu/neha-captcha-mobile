@@ -19,6 +19,9 @@ const RESULT_STATUSES: readonly ResultStatus[] = [
   'focus_mode',
   'macro_off',
   'push_off',
+  'needs_admin',
+  'no_window',
+  'not_focused',
   'invalid',
   'error',
 ];

@@ -70,7 +70,7 @@ export function HelpScreen() {
       />
       <Section
         title="Answering from the phone"
-        body="When Allow answers is on in the desktop app's settings, you can type an answer, tap, or drag on the captcha image and the PC enters it in the game. Otherwise the captcha is shown here for reference and you solve it in the game on your PC."
+        body="When Allow answers is on in the desktop app's settings, what you type here is entered in the game key by key, and a tap or drag on the captcha image is repeated there. Otherwise the captcha is shown here for reference and you solve it in the game on your PC."
       />
       <Section
         title="Pausing a macro"
