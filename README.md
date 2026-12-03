@@ -43,7 +43,8 @@ xcodebuild -workspace NehaCaptcha.xcworkspace -scheme NehaCaptcha \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-CI also produces `NehaCaptcha-iOS-unsigned.ipa` for iOS devices. This package
+CI names its packages after the version: `neha-captcha-<version>.apk` for
+Android and `neha-captcha-<version>-unsigned.ipa` for iOS devices. The IPA
 is **unsigned**: sign it with a tool such as AltStore or Sideloadly and your
 own Apple ID before installing it. It is not an App Store/TestFlight build and
 iOS cannot install it as-is. No Apple certificate or provisioning profile is
