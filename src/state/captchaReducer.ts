@@ -1,4 +1,4 @@
-import { ServerMessage } from '../protocol/types';
+import { MacroState, ServerMessage } from '../protocol/types';
 
 export interface ActiveCaptcha {
   sessionId: number;
@@ -19,6 +19,11 @@ export interface CaptchaScreenState {
   lastResult: { status: string; atMs: number } | null;
   /** Last known interactive flag from waiting/state messages. */
   streamInteractive: boolean;
+  macro: MacroState;
+  /** The ntfy server the PC alerts through; null while its remote alerts are off. */
+  pushServer: string | null;
+  /** This phone's ntfy topic on the PC; null while alerts are off for this phone. */
+  pushTopic: string | null;
 }
 
 export interface ReduceOutcome {
@@ -35,6 +40,9 @@ export function initialCaptchaScreenState(): CaptchaScreenState {
     notifiedSessionIds: [],
     lastResult: null,
     streamInteractive: false,
+    macro: 'none',
+    pushServer: null,
+    pushTopic: null,
   };
 }
 
@@ -60,6 +68,22 @@ export function reduceServerMessage(
   atMs: number,
 ): ReduceOutcome {
   switch (message.type) {
+    case 'ready':
+      return {
+        state: {
+          ...state,
+          streamInteractive: message.interactive,
+          macro: message.macro,
+          pushServer: message.pushServer,
+          pushTopic: message.pushTopic,
+        },
+        notifyCaptcha: null,
+      };
+    case 'push':
+      return {
+        state: { ...state, pushTopic: message.topic },
+        notifyCaptcha: null,
+      };
     case 'waiting':
       return {
         state: {
@@ -74,6 +98,8 @@ export function reduceServerMessage(
         state: {
           ...state,
           streamInteractive: message.interactive,
+          macro: message.macro,
+          pushServer: message.pushServer,
           captcha: state.captcha
             ? { ...state.captcha, interactive: message.interactive }
             : null,
@@ -122,6 +148,8 @@ export function reduceServerMessage(
         state: {
           ...state,
           captcha: next,
+          // What the PC said about the previous captcha does not describe this one.
+          lastResult: null,
           notifiedSessionIds: rememberNotified(
             state.notifiedSessionIds,
             message.sessionId,

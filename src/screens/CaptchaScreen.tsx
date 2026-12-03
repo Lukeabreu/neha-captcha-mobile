@@ -18,7 +18,9 @@ import {
   View,
 } from 'react-native';
 
+import { MacroCard } from '../components/MacroCard';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { RemoteAlertsCard } from '../components/RemoteAlertsCard';
 import { StatusBanner } from '../components/StatusBanner';
 import { useCaptchaGestures } from '../hooks/useCaptchaGestures';
 import { formatCountdown, useCountdown } from '../hooks/useCountdown';
@@ -69,9 +71,13 @@ function resultText(status: ResultStatus): string {
     case 'stale':
       return 'Too late — the captcha on the PC already changed.';
     case 'stream_off':
-      return 'The PC is not streaming a captcha right now.';
+      return 'Answering from the phone is off on the PC. Turn on Settings › Phone › Allow answers there.';
     case 'focus_mode':
       return 'The PC is in focus mode and ignored the input.';
+    case 'macro_off':
+      return 'The PC has no macro pause key set.';
+    case 'push_off':
+      return 'Remote alerts are off on the PC, so no test was sent.';
     case 'invalid':
       return 'The PC rejected the input as invalid.';
     default:
@@ -210,13 +216,26 @@ export function CaptchaScreen({ route, navigation }: Props) {
     }
   }, [answer, captcha, canInteract]);
 
-  const sendGesture = useCallback((command: ClientCommand) => {
+  const send = useCallback((command: ClientCommand) => {
     connectionRef.current?.sendCommand(command);
   }, []);
+  const toggleMacro = useCallback(
+    () => send({ type: 'macro_toggle' }),
+    [send],
+  );
+  const turnAlertsOn = useCallback(
+    () => send({ type: 'push_register' }),
+    [send],
+  );
+  const turnAlertsOff = useCallback(
+    () => send({ type: 'push_unregister' }),
+    [send],
+  );
+  const testAlerts = useCallback(() => send({ type: 'push_test' }), [send]);
   const gestures = useCaptchaGestures({
     canInteract,
     frameId: captcha ? captcha.frameId : null,
-    send: sendGesture,
+    send,
   });
 
   const enableNotifications = useCallback(() => {
@@ -243,6 +262,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
           style: 'destructive',
           onPress: () => {
             void (async () => {
+              // While the PC can still be told, so it stops alerting this phone.
+              connectionRef.current?.sendCommand({ type: 'push_unregister' });
               connectionRef.current?.stop();
               await deleteAuthToken(pcId);
               await removeSavedPc(pcId);
@@ -314,6 +335,14 @@ export function CaptchaScreen({ route, navigation }: Props) {
           </View>
         )}
 
+        {!showUnauthorized && (
+          <MacroCard
+            macro={screen.macro}
+            connected={status === 'ready'}
+            onToggle={toggleMacro}
+          />
+        )}
+
         {!showUnauthorized && captcha === null && status === 'ready' && (
           <View style={styles.waiting}>
             <Text style={[styles.waitingTitle, { color: colors.text }]}>
@@ -328,7 +357,7 @@ export function CaptchaScreen({ route, navigation }: Props) {
                 <PrimaryButton
                   title="Enable Notifications"
                   onPress={enableNotifications}
-                  accessibilityHint="Asks for permission to show captcha alerts while the app is open"
+                  accessibilityHint="Asks for permission to show captcha alerts while the app is running"
                 />
               </View>
             )}
@@ -383,7 +412,8 @@ export function CaptchaScreen({ route, navigation }: Props) {
                   { color: colors.secondaryText },
                 ]}
               >
-                Open the game on your PC
+                Open the game on your PC. To answer from this phone instead,
+                turn on Settings › Phone › Allow answers on the PC.
               </Text>
             )}
 
@@ -438,16 +468,28 @@ export function CaptchaScreen({ route, navigation }: Props) {
                 </Text>
               </View>
             )}
-
-            {screen.lastResult !== null && (
-              <Text
-                style={[styles.result, { color: colors.secondaryText }]}
-                accessibilityLiveRegion="polite"
-              >
-                {resultText(screen.lastResult.status as ResultStatus)}
-              </Text>
-            )}
           </View>
+        )}
+
+        {!showUnauthorized && screen.lastResult !== null && (
+          <Text
+            style={[styles.result, { color: colors.secondaryText }]}
+            accessibilityLiveRegion="polite"
+          >
+            {resultText(screen.lastResult.status as ResultStatus)}
+          </Text>
+        )}
+
+        {!showUnauthorized && captcha === null && pc !== null && (
+          <RemoteAlertsCard
+            pcName={pc.name}
+            pushServer={screen.pushServer}
+            topic={screen.pushTopic}
+            connected={status === 'ready'}
+            onTurnOn={turnAlertsOn}
+            onTurnOff={turnAlertsOff}
+            onTest={testAlerts}
+          />
         )}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -544,6 +586,7 @@ const styles = StyleSheet.create({
   },
   result: {
     marginTop: 12,
+    marginHorizontal: 16,
     fontSize: 14,
     textAlign: 'center',
   },

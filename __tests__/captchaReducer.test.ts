@@ -116,10 +116,17 @@ describe('captcha reducer', () => {
     ).state;
     const withState = reduceServerMessage(
       shown,
-      { type: 'state', interactive: true },
+      {
+        type: 'state',
+        interactive: true,
+        macro: 'paused',
+        pushServer: 'https://ntfy.sh',
+      },
       Date.now(),
     ).state;
     expect(withState.captcha?.interactive).toBe(true);
+    expect(withState.macro).toBe('paused');
+    expect(withState.pushServer).toBe('https://ntfy.sh');
 
     const waiting = reduceServerMessage(
       withState,
@@ -136,5 +143,76 @@ describe('captcha reducer', () => {
       123,
     );
     expect(outcome.state.lastResult).toEqual({ status: 'stale', atMs: 123 });
+  });
+
+  it('takes the macro key, alert server and topic from ready and follows the topic', () => {
+    const ready = reduceServerMessage(
+      initialCaptchaScreenState(),
+      {
+        type: 'ready',
+        pcId: 'stable-id',
+        name: 'PC',
+        interactive: false,
+        macro: 'running',
+        pushServer: 'https://ntfy.sh',
+        pushTopic: null,
+      },
+      Date.now(),
+    ).state;
+    expect(ready.macro).toBe('running');
+    expect(ready.pushServer).toBe('https://ntfy.sh');
+    expect(ready.pushTopic).toBeNull();
+
+    const on = reduceServerMessage(
+      ready,
+      { type: 'push', topic: 'neha-0123456789abcdef0123456789abcdef' },
+      Date.now(),
+    ).state;
+    expect(on.pushTopic).toBe('neha-0123456789abcdef0123456789abcdef');
+    const off = reduceServerMessage(
+      on,
+      { type: 'push', topic: null },
+      Date.now(),
+    ).state;
+    expect(off.pushTopic).toBeNull();
+  });
+
+  it('a reconnect to a PC whose macro key was removed hides the button', () => {
+    const paused = {
+      ...initialCaptchaScreenState(),
+      macro: 'paused' as const,
+      pushTopic: 'neha-0123456789abcdef0123456789abcdef',
+    };
+    const ready = reduceServerMessage(
+      paused,
+      {
+        type: 'ready',
+        pcId: 'stable-id',
+        name: 'PC',
+        interactive: false,
+        macro: 'none',
+        pushServer: null,
+        pushTopic: null,
+      },
+      Date.now(),
+    ).state;
+    expect(ready.macro).toBe('none');
+    expect(ready.pushTopic).toBeNull();
+  });
+
+  it('a new captcha does not show what the PC said about the previous one', () => {
+    const answered = reduceServerMessage(
+      initialCaptchaScreenState(),
+      { type: 'result', status: 'sent' },
+      1,
+    ).state;
+    const next = reduceServerMessage(answered, appeared(), 2).state;
+    expect(next.lastResult).toBeNull();
+    const updated = reduceServerMessage(
+      reduceServerMessage(next, { type: 'result', status: 'stale' }, 3).state,
+      appeared({ event: 'updated', frameId: 32 }),
+      4,
+    ).state;
+    expect(updated.lastResult).toEqual({ status: 'stale', atMs: 3 });
   });
 });
