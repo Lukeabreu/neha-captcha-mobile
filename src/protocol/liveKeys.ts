@@ -1,9 +1,7 @@
-import { ClientCommand } from './types';
+import { ClientCommand, LiveKey } from './types';
 
 /** The desktop refuses a longer `text` command. */
 export const MAX_LIVE_TEXT = 64;
-
-export type LiveKey = 'backspace' | 'enter';
 
 /** Drops what the desktop refuses to type: control characters. */
 export function typeable(text: string): string {

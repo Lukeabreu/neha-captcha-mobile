@@ -8,12 +8,11 @@ import {
 } from 'react-native';
 
 import {
-  LiveKey,
   liveKeyCommand,
   liveTypingCommands,
   typeable,
 } from '../protocol/liveKeys';
-import { ClientCommand } from '../protocol/types';
+import { ClientCommand, LiveKey } from '../protocol/types';
 import { useAppColors } from '../theme';
 
 const EMPTIED_GRACE_MS = 80;
@@ -75,11 +74,11 @@ export function LiveKeyboard({
         return;
       }
       send(liveKeyCommand(target, key));
-      show(
-        key === 'backspace'
-          ? Array.from(echoRef.current).slice(0, -1).join('')
-          : '',
-      );
+      if (key === 'backspace') {
+        show(Array.from(echoRef.current).slice(0, -1).join(''));
+      } else if (key === 'enter') {
+        show('');
+      }
     },
     [target, send, show],
   );
@@ -140,13 +139,25 @@ export function LiveKeyboard({
       />
       <View style={styles.keys}>
         <KeyButton
-          title="⌫  Backspace"
+          title="Esc"
+          label="Esc on the PC"
+          disabled={!active}
+          onPress={() => press('esc')}
+        />
+        <KeyButton
+          title="Tab"
+          label="Tab on the PC"
+          disabled={!active}
+          onPress={() => press('tab')}
+        />
+        <KeyButton
+          title="⌫"
           label="Backspace on the PC"
           disabled={!active}
           onPress={() => press('backspace')}
         />
         <KeyButton
-          title="⏎  Enter"
+          title="⏎ Enter"
           label="Enter on the PC"
           disabled={!active}
           onPress={() => press('enter')}
@@ -198,7 +209,7 @@ const styles = StyleSheet.create({
   },
   keys: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 8,
     marginTop: 12,
   },
   key: {
@@ -208,7 +219,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 6,
   },
   keyTitle: {
     fontSize: 16,

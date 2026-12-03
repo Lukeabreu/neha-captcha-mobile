@@ -1,3 +1,5 @@
+import { PicturePoint } from './pointer';
+
 export interface PairingQrPayload {
   v: 1;
   kind: 'neha-captcha-pair';
@@ -57,6 +59,8 @@ export interface PcSettings {
   pushServer: string | null;
 }
 
+export type LiveKey = 'backspace' | 'enter' | 'tab' | 'esc';
+
 export type CaptchaEvent = 'appeared' | 'updated' | 'gone';
 
 export interface CaptchaPayload {
@@ -70,6 +74,8 @@ export interface CaptchaPayload {
   expiresAtMs: number;
   /** data:image/jpeg;base64,... */
   imageDataUri: string;
+  /** The PC's pointer when it is over the captcha; the picture leaves it out. */
+  pointer: PicturePoint | null;
 }
 
 export type ServerMessage =
@@ -114,7 +120,7 @@ export type ClientCommand =
   /** Clicks the captcha's answer field on the PC, so typing lands there. */
   | { type: 'focus_input'; frame_id: number }
   | { type: 'text'; frame_id: number; text: string }
-  | { type: 'key'; frame_id: number; key: 'backspace' | 'enter' | 'tab' | 'esc' }
+  | { type: 'key'; frame_id: number; key: LiveKey }
   | { type: 'macro_toggle' }
   | { type: 'push_register' }
   | { type: 'push_unregister' }

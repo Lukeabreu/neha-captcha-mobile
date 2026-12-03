@@ -1,3 +1,4 @@
+import { PicturePoint } from '../protocol/pointer';
 import { MacroState, ServerMessage } from '../protocol/types';
 
 export interface ActiveCaptcha {
@@ -10,6 +11,8 @@ export interface ActiveCaptcha {
   expiresAtMs: number;
   interactive: boolean;
   profile: string | null;
+  /** The PC's pointer over the captcha as of this picture; null when it is elsewhere. */
+  pointer: PicturePoint | null;
 }
 
 export interface CaptchaScreenState {
@@ -126,6 +129,7 @@ export function reduceServerMessage(
         expiresAtMs: message.expiresAtMs,
         interactive: message.interactive,
         profile: message.profile,
+        pointer: message.pointer,
       };
 
       const isSameSession =

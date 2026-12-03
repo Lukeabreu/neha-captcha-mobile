@@ -20,6 +20,7 @@ function appeared(overrides: Record<string, unknown> = {}): ServerMessage {
     profile: 'daeva',
     interactive: false,
     expiresAtMs: EXPIRY,
+    pointer: null,
     ...overrides,
   } as ServerMessage;
 }

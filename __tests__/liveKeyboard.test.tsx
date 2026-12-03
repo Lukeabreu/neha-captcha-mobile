@@ -115,6 +115,18 @@ describe('LiveKeyboard', () => {
     ]);
   });
 
+  it('presses Esc and Tab on the PC without touching what was typed', () => {
+    const h = setup();
+    h.type('ab');
+    h.press('Esc on the PC');
+    h.press('Tab on the PC');
+    expect(h.sent.slice(1)).toEqual([
+      { type: 'key', frame_id: 4, key: 'esc' },
+      { type: 'key', frame_id: 4, key: 'tab' },
+    ]);
+    expect(h.input().props.value).toBe('ab');
+  });
+
   it('starts empty for a new captcha without deleting anything on the PC', () => {
     const h = setup();
     h.type('abc');

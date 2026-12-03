@@ -119,8 +119,10 @@ state, so the label only counts the presses made through Neha Captcha.
   image, all sent with the latest `frame_id`. What is typed is entered on the
   PC key by key (there is no answer to send), and opening the keyboard clicks
   the captcha's answer field there. The text field in the app only echoes
-  what was typed on the phone. Controls are disabled when the countdown
-  expires or the connection drops.
+  what was typed on the phone; Esc, Tab, Backspace and Enter have buttons.
+  A ring on the picture marks the PC's pointer: the place just touched, then
+  what the PC reports with each picture. Controls are disabled when the
+  countdown expires or the connection drops.
 
 The countdown is driven solely by the server-supplied `expires_at`; image
 updates never restart it and only the first appearance notifies.
@@ -169,8 +171,10 @@ The desktop worker speaks plain `ws://` on the LAN.
 - **Commands** (interactive only): `click` (x/y normalized 0–1, clamped),
   `drag` (2–64 normalized points, each with optional `t`, milliseconds since
   the touch began), `focus_input` (click the answer field), `text` (1–64
-  characters, no control characters) and `key` (`backspace` or `enter`; the
-  desktop also takes `tab` and `esc`). There are no modifiers or shortcuts.
+  characters, no control characters) and `key` (`backspace`, `enter`, `tab`
+  or `esc`). There are no modifiers or shortcuts.
+- A `captcha` picture may carry `pointer` (`{x, y}`, 0–1): the PC's pointer
+  when it is over the captcha. Absent or malformed means none is drawn.
 - **Commands** (always): `macro_toggle`, `push_register`, `push_unregister`,
   `push_test`.
 

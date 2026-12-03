@@ -6,7 +6,9 @@ import {
   PanResponder,
 } from 'react-native';
 
+import { normalizePoint } from '../protocol/commands';
 import { GestureTracker, TouchSample } from '../protocol/gesture';
+import { TouchPoint } from '../protocol/pointer';
 import { ClientCommand } from '../protocol/types';
 
 interface Options {
@@ -21,6 +23,8 @@ interface CaptchaGestures {
   onLayout: (event: LayoutChangeEvent) => void;
   /** True while a finger is on the image; the surrounding scroll view must hold still. */
   touching: boolean;
+  /** Where the picture was last touched, to draw the pointer before the PC reports its own. */
+  touch: TouchPoint | null;
 }
 
 function eventTime(event: GestureResponderEvent): number {
@@ -38,6 +42,7 @@ export function useCaptchaGestures(options: Options): CaptchaGestures {
   const size = useRef({ width: 0, height: 0 });
   const origin = useRef({ x: 0, y: 0 });
   const [touching, setTouching] = useState(false);
+  const [touch, setTouch] = useState<TouchPoint | null>(null);
 
   const panResponder = useMemo(() => {
     // Move events report the page position reliably on both platforms; the
@@ -47,6 +52,10 @@ export function useCaptchaGestures(options: Options): CaptchaGestures {
       y: event.nativeEvent.pageY - origin.current.y,
       timeMs: eventTime(event),
     });
+    const show = ({ x, y }: TouchSample) => {
+      const { width, height } = size.current;
+      setTouch({ ...normalizePoint(x, y, width, height), atMs: Date.now() });
+    };
 
     return PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.canInteract,
@@ -56,16 +65,24 @@ export function useCaptchaGestures(options: Options): CaptchaGestures {
       onPanResponderGrant: event => {
         const { pageX, pageY, locationX, locationY } = event.nativeEvent;
         origin.current = { x: pageX - locationX, y: pageY - locationY };
-        tracker.begin(sample(event), size.current);
+        const first = sample(event);
+        tracker.begin(first, size.current);
+        show(first);
         setTouching(true);
       },
       onPanResponderMove: event => {
-        tracker.move(sample(event), size.current);
+        const next = sample(event);
+        tracker.move(next, size.current);
+        show(next);
       },
       onPanResponderRelease: () => {
         const { canInteract, frameId, send } = latest.current;
         const command = tracker.end(canInteract ? frameId : null);
         setTouching(false);
+        // Counted from the release, so a long drag still outlasts the PC's stale reports.
+        setTouch(last =>
+          last && command ? { ...last, atMs: Date.now() } : null,
+        );
         if (command) {
           send(command);
         }
@@ -73,6 +90,7 @@ export function useCaptchaGestures(options: Options): CaptchaGestures {
       onPanResponderTerminate: () => {
         tracker.cancel();
         setTouching(false);
+        setTouch(null);
       },
     });
   }, [tracker]);
@@ -86,5 +104,6 @@ export function useCaptchaGestures(options: Options): CaptchaGestures {
       };
     },
     touching,
+    touch,
   };
 }

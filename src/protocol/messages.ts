@@ -5,6 +5,7 @@ import {
   ResultStatus,
   ServerMessage,
 } from './types';
+import { parsePointer } from './pointer';
 
 /** Hard cap on one JSON text frame; anything larger is dropped. */
 export const MAX_MESSAGE_CHARS = 4_000_000;
@@ -168,6 +169,7 @@ function parseCaptcha(obj: Record<string, unknown>): ServerMessage {
     interactive,
     expiresAtMs,
     imageDataUri: parseImage(obj.image),
+    pointer: parsePointer(obj.pointer),
   };
 }
 

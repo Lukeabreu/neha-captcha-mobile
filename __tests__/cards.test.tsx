@@ -3,6 +3,7 @@ import { Alert, Linking, Share } from 'react-native';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 
 import { MacroCard } from '../src/components/MacroCard';
+import { PointerMarker } from '../src/components/PointerMarker';
 import { RemoteAlertsCard } from '../src/components/RemoteAlertsCard';
 
 const TOPIC = 'neha-0123456789abcdef0123456789abcdef';
@@ -184,5 +185,22 @@ describe('RemoteAlertsCard', () => {
     );
     expect(isDisabled(tree, 'Send Test')).toBe(true);
     expect(isDisabled(tree, 'Turn Off')).toBe(true);
+  });
+});
+
+describe('PointerMarker', () => {
+  it('sits at the reported place and never takes a touch', () => {
+    const tree = render(<PointerMarker point={{ x: 0.25, y: 0.5 }} />);
+    const marker = tree.root.findByProps({ testID: 'pointer-marker' });
+    expect(marker.props.pointerEvents).toBe('none');
+    expect(marker.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ left: '25%', top: '50%' }),
+      ]),
+    );
+  });
+
+  it('is absent when there is no pointer to show', () => {
+    expect(render(<PointerMarker point={null} />).toJSON()).toBeNull();
   });
 });

@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 
 import { LiveKeyboard } from '../components/LiveKeyboard';
+import { PointerMarker } from '../components/PointerMarker';
 import { MacroCard } from '../components/MacroCard';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { RemoteAlertsCard } from '../components/RemoteAlertsCard';
@@ -35,6 +36,7 @@ import {
   notifyCaptchaAppeared,
   requestNotificationPermission,
 } from '../notifications/notifications';
+import { shownPointer } from '../protocol/pointer';
 import {
   ClientCommand,
   ResultStatus,
@@ -203,10 +205,7 @@ export function CaptchaScreen({ route, navigation }: Props) {
   const send = useCallback((command: ClientCommand) => {
     connectionRef.current?.sendCommand(command);
   }, []);
-  const toggleMacro = useCallback(
-    () => send({ type: 'macro_toggle' }),
-    [send],
-  );
+  const toggleMacro = useCallback(() => send({ type: 'macro_toggle' }), [send]);
   const turnAlertsOn = useCallback(
     () => send({ type: 'push_register' }),
     [send],
@@ -351,24 +350,38 @@ export function CaptchaScreen({ route, navigation }: Props) {
         {!showUnauthorized && captcha !== null && (
           <View>
             <View style={[styles.card, { backgroundColor: colors.card }]}>
-              <Image
-                source={{ uri: captcha.imageDataUri }}
-                style={[
-                  styles.captchaImage,
-                  { aspectRatio: captcha.width / captcha.height },
-                ]}
-                resizeMode="contain"
-                fadeDuration={0}
-                {...gestures.panHandlers}
-                onLayout={gestures.onLayout}
-                accessibilityLabel="Captcha image"
-                accessibilityHint={
-                  captcha.interactive
-                    ? 'Tap to click or drag to draw on the captcha'
-                    : undefined
-                }
-                accessibilityIgnoresInvertColors
-              />
+              <View>
+                <Image
+                  source={{ uri: captcha.imageDataUri }}
+                  style={[
+                    styles.captchaImage,
+                    { aspectRatio: captcha.width / captcha.height },
+                  ]}
+                  resizeMode="contain"
+                  fadeDuration={0}
+                  {...gestures.panHandlers}
+                  onLayout={gestures.onLayout}
+                  accessibilityLabel="Captcha image"
+                  accessibilityHint={
+                    captcha.interactive
+                      ? 'Tap to click or drag to draw on the captcha'
+                      : undefined
+                  }
+                  accessibilityIgnoresInvertColors
+                />
+                <PointerMarker
+                  point={
+                    canInteract
+                      ? shownPointer(
+                          gestures.touch,
+                          gestures.touching,
+                          captcha.pointer,
+                          Date.now(),
+                        )
+                      : null
+                  }
+                />
+              </View>
             </View>
 
             <Text

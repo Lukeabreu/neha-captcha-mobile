@@ -152,7 +152,30 @@ describe('parseServerMessage', () => {
       interactive: false,
       expiresAtMs: 1_790_000_120_000,
       imageDataUri: `data:image/jpeg;base64,${IMAGE}`,
+      pointer: null,
     });
+  });
+
+  it('reads where the PC pointer is over the captcha', () => {
+    expect(
+      parseServerMessage(captchaMsg({ pointer: { x: 0.25, y: 1 } })),
+    ).toMatchObject({ pointer: { x: 0.25, y: 1 } });
+  });
+
+  it('shows no pointer rather than dropping a picture with a bad one', () => {
+    for (const pointer of [
+      { x: 1.2, y: 0.5 },
+      { x: '0.5', y: 0.5 },
+      { x: 0.5 },
+      [0.5, 0.5],
+      'here',
+      null,
+    ]) {
+      expect(parseServerMessage(captchaMsg({ pointer }))).toMatchObject({
+        frameId: 31,
+        pointer: null,
+      });
+    }
   });
 
   it('parses captcha updated and gone', () => {
