@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '../components/PrimaryButton';
+import { VersionNote } from '../components/VersionNote';
 import {
   hasNotificationPermission,
   requestNotificationPermission,
@@ -80,6 +81,7 @@ export function HelpScreen() {
         title="Re-pairing"
         body="If the PC stops recognizing this phone, remove the saved PC from the list and pair again with a fresh QR code."
       />
+      <VersionNote />
     </ScrollView>
   );
 }
